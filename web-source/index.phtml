@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Visitantes</title>
+    <link rel="stylesheet" href="<?php echo APP_URL; ?>/frontend/css/all.min.css">
+    <link rel="stylesheet" href="<?php echo APP_URL; ?>/frontend/css/style.css">
+     <script>
+        // Variable global (accesible como appurl o window.appurl)
+        var appurl = "<?php echo APP_URL; ?>";
+//      console.log('appurl:', appurl);
+        
+        // También puedes ver todas las variables globales
+ //       console.log('Todas las variables globales:', window);
+    </script>
+	
+</head>
+<body>
+    <script>
+        var appurl = "<?php echo APP_URL; ?>";
+    </script>
+
+    <div id="loginScreen" class="login-container">
+        <div class="login-card">
+            <div class="logo-login">
+                <i class="fas fa-user-friends"></i>
+                <h2>Sistema de Gestión de Visitantes</h2>
+            </div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username"><i class="fas fa-user"></i> Usuario</label>
+                    <input type="text" id="username" class="form-control" required 
+                           placeholder="Ingrese su usuario">
+                </div>
+                <div class="form-group">
+                    <label for="password"><i class="fas fa-lock"></i> Contraseña</label>
+                    <input type="password" id="password" class="form-control" required 
+                           placeholder="Ingrese su contraseña">
+                </div>
+                <button type="submit" class="btn btn-login">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                </button>
+                <div class="login-footer">
+                    <p>Versión 2.0 | Sistema Integrado</p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="appContent" class="container hidden">
+        <header>
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-user-friends"></i>
+                    <h1>Sistema de Gestión de Visitantes</h1>
+                </div>
+                <div class="user-info">
+                    <p><i class="fas fa-user-circle"></i> <span id="currentUser">Recepción Principal</span></p>
+                    <button id="logoutBtn" class="btn-logout">
+                        <i class="fas fa-sign-out-alt"></i> Salir
+                    </button>
+                </div>
+            </div>
+            <nav>
+                <!--button class="nav-btn active" id="btnDashboard">
+                    <i class="fas fa-tachometer-alt"></i> Dashboard
+                </button-->
+                <button class="nav-btn" id="btnRegistro">
+                    <i class="fas fa-user-plus"></i> Registrar Visitante
+                </button>
+                <button class="nav-btn" id="btnListado">
+                    <i class="fas fa-list"></i> Visitantes Actuales
+                </button>
+                <button class="nav-btn" id="btnReportes">
+                    <i class="fas fa-chart-bar"></i> Reportes
+                </button>
+                <button class="nav-btn hidden" id="btnConfiguracion">
+                    <i class="fas fa-cog"></i> Configuración
+                </button>
+            </nav>
+        </header>
+
+        <!-- Login Screen (inicialmente visible) -->
+        
+
+        <!-- Main Application Content (inicialmente oculto) -->
+        <div id="appContent1" >
+            <!-- Dashboard Cards -->
+            <div class="dashboard-cards">
+                <div class="dashboard-card">
+                    <i class="fas fa-user-clock"></i>
+                    <h3 id="totalVisitors">0</h3>
+                    <p>Visitantes Hoy</p>
+                    <!--div class="card-trend" id="trendToday">↗ +0%</div-->
+                </div>
+                <div class="dashboard-card">
+                    <i class="fas fa-user-check"></i>
+                    <h3 id="activeVisitors">0</h3>
+                    <p>En Instalaciones</p>
+                    <!--div class="card-trend" id="trendActive">→ 0</div-->
+                </div>
+                <!--div class="dashboard-card">
+                    <i class="fas fa-building"></i>
+                    <h3 id="totalEmployees">0</h3>
+                    <p>Empleados</p>
+                </div-->
+                <div class="dashboard-card">
+                    <i class="fas fa-clock"></i>
+                    <h3 id="avgVisitTime">0</h3>
+                    <p>Min. Promedio</p>
+                </div>
+                <!--div class="dashboard-card">
+                    <i class="fas fa-calendar-day"></i>
+                    <h3 id="weeklyTotal">0</h3>
+                    <p>Esta Semana</p>
+                    <div class="card-trend" id="trendWeek">↗ +0%</div>
+                </div-->
+            </div>
+
+            <!-- Main Views -->
+            <!--div id="dashboardContent" class="main-content">
+                <div class="card">
+                    <h2><i class="fas fa-chart-line"></i> Estadísticas Diarias</h2>
+                    <div class="chart-container">
+                        <canvas id="visitChart"></canvas>
+                    </div>
+                    <div class="chart-controls">
+                        <select id="chartPeriod" class="form-control">
+                            <option value="today">Hoy</option>
+                            <option value="week">Esta Semana</option>
+                            <option value="month">Este Mes</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2><i class="fas fa-history"></i> Actividad Reciente</h2>
+                    <div class="visitor-list" id="recentActivity">
+                        <div class="loading-spinner">
+                            <i class="fas fa-spinner fa-spin"></i> Cargando...
+                        </div>
+                    </div>
+                    <button id="refreshActivity" class="btn btn-small">
+                        <i class="fas fa-sync-alt"></i> Actualizar
+                    </button>
+                </div>
+            </div-->
+
+            <div id="registroContent" class="main-content hidden">
+                <div class="card">
+                    <h2><i class="fas fa-user-plus"></i> Registrar Nuevo Visitante</h2>
+                    <form id="visitorForm">
+                        <!-- Alerta de lista de control -->
+                        <div id="controlListAlert" class="control-list-alert hidden">
+                            <div id="controlListAlertContent"></div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="visitorName">Nombre Completo *</label>
+                                <input type="text" id="visitorName" class="form-control" required 
+                                       placeholder="Ej: Juan Pérez Rodríguez">
+                            </div>
+                            <div class="form-group">
+                                <label for="visitorId">
+                                    <i class="fas fa-id-card"></i> Número de Identificación *
+                                    <span id="ciScannerBadge" class="scanner-badge hidden"><i class="fas fa-barcode"></i> SUNMI</span>
+                                </label>
+                                <input type="text" id="visitorId" class="form-control" required 
+                                       placeholder="Escanee carnet o ingrese número de CI">
+                            </div>
+                        </div>
+                        
+                       
+                           <div class="form-row">
+                            <div class="form-group">
+                                <label for="visitorCompany">Foto</label>
+                                <div class="form-control" style="height: 16em; display: flex;justify-content: center;align-items: center; ">
+                                    <img id="foto" style="height:223px"></img>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <div class="form-group">
+                                    <label for="visitPurpose">Motivo de la Visita *</label>
+                                    <select id="visitPurpose" class="form-control" required>
+                                        <option value="">Seleccione un motivo</option>
+                                        <option value="Entrevista">Entrevista de trabajo</option>
+                                        <option value="Reunión">Reunión de negocios</option>
+                                        <option value="Entrega">Entrega de documentos/paquetes</option>
+                                        <option value="Mantenimiento">Mantenimiento técnico</option>
+                                        <option value="Proveedor">Visita de proveedor</option>
+                                        <option value="Cliente">Visita de cliente</option>
+                                        <option value="Personal">Visita personal</option>
+                                        <option value="Otro">Otro</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-top: 1rem;">
+                                    <label for="accessAreaId"><i class="fas fa-map-marker-alt"></i> Local de Acceso *</label>
+                                    <select id="accessAreaId" class="form-control" required>
+                                        <option value="">Seleccione el local...</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="employeeToVisit">Persona a Visitar </label>
+                                <select id="employeeToVisit" class="form-control">
+                                    <option value="">Cargando empleados...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="visitorCompany">Empresa / Organización</label>
+                                <input type="text" id="visitorCompany" class="form-control"
+                                       placeholder="Ej: Empresa S.A.">
+                            </div>
+                        </div>
+                       
+                        
+                        <div class="form-group">
+                            <label for="additionalNotes">Notas Adicionales</label>
+                            <textarea id="additionalNotes" class="form-control" rows="3"
+                                      placeholder="Información adicional sobre la visita..."></textarea>
+                        </div>
+                        
+                        <!--div class="form-group">
+                            <label>
+                                <input type="checkbox" id="sendNotification"> Enviar notificación al empleado
+                            </label>
+                        </div-->
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-success" id="submitVisitor">
+                                <i class="fas fa-check-circle"></i> Registrar Visitante
+                            </button>
+                            <button type="button" id="clearForm" class="btn btn-secondary">
+                                <i class="fas fa-eraser"></i> Limpiar Formulario
+                            </button>
+                            <!--button type="button" id="quickCheckin" class="btn btn-info">
+                                <i class="fas fa-bolt"></i> Check-in Rápido
+                            </button-->
+                        </div>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2><i class="fas fa-history"></i> Actividad Reciente</h2>
+                    <div id="recentActivity">
+                        <div class="loading-spinner">
+                            <i class="fas fa-spinner fa-spin"></i> Cargando...
+                        </div>
+                    </div>
+                    <button id="refreshActivity" class="btn btn-small" style="margin-top: auto; align-self: flex-start;">
+                        <i class="fas fa-sync-alt"></i> Actualizar
+                    </button>
+                </div>
+                <!--div class="card">
+                    <h2><i class="fas fa-id-card"></i> Gafete de Visitante</h2>
+                    <div class="badge-preview-container" id="badgePreview">
+                        <div class="badge-template">
+                            <div class="badge-header">
+                                <h3>VISITANTE</h3>
+                                <div class="company-name" id="previewCompanyName">MI EMPRESA S.A.</div>
+                            </div>
+                            <div class="badge-body">
+                                <div class="badge-photo">
+                                    <i class="fas fa-user-circle"></i>
+                                </div>
+                                <div class="badge-info">
+                                    <p><strong>Nombre:</strong> <span id="previewName">[Nombre]</span></p>
+                                    <p><strong>Empresa:</strong> <span id="previewCompany">[Empresa]</span></p>
+                                    <p><strong>Visita a:</strong> <span id="previewEmployee">[Empleado]</span></p>
+                                    <p><strong>Motivo:</strong> <span id="previewPurpose">[Motivo]</span></p>
+                                    <p><strong>Hora entrada:</strong> <span id="previewTime">[HH:MM]</span></p>
+                                    <p><strong>Código:</strong> <span id="previewCode" class="badge-code">VS-0000</span></p>
+                                </div>
+                            </div>
+                            <div class="badge-footer">
+                                <div class="barcode-container">
+                                    <div id="barcode"></div>
+                                </div>
+                                <div class="badge-instructions">
+                                    Este gafete debe ser visible durante toda la visita
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="badge-actions">
+                        <button id="printBadge" class="btn" disabled>
+                            <i class="fas fa-print"></i> Imprimir Gafete
+                        </button>
+                        <button id="emailBadge" class="btn btn-secondary">
+                            <i class="fas fa-envelope"></i> Enviar por Email
+                        </button>
+                        <button id="downloadBadge" class="btn btn-secondary">
+                            <i class="fas fa-download"></i> Descargar PDF
+                        </button>
+                    </div>
+                </div-->
+            </div>
+
+            <div id="listadoContent" class="main-content hidden">
+                <div class="card">
+                    <h2><i class="fas fa-users"></i> Visitantes en Instalaciones</h2>
+                    <div class="list-controls">
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="searchCurrentVisitors" class="form-control" 
+                                   placeholder="Buscar visitantes...">
+                        </div>
+                        <!--div class="filter-options">
+                            <select id="filterStatus" class="form-control">
+                                <option value="all">Todos los estados</option>
+                                <option value="active">Activos</option>
+                                <option value="checked-out">Finalizados</option>
+                            </select>
+                        </div-->
+                    </div>
+                    <div id="currentVisitors">
+                        <div class="loading-spinner">
+                            <i class="fas fa-spinner fa-spin"></i> Cargando visitantes...
+                        </div>
+                    </div>
+                    <div class="list-footer">
+                        <button id="exportEvacuationExcel" class="btn btn-small btn-success">
+                            <i class="fas fa-file-excel"></i> Excel (Evacuación)
+                        </button>
+                        <button id="exportEvacuationPDF" class="btn btn-small btn-danger">
+                            <i class="fas fa-file-pdf"></i> PDF (Evacuación)
+                        </button>
+                        <button id="refreshCurrentList" class="btn btn-small">
+                            <i class="fas fa-sync-alt"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h2><i class="fas fa-sign-out-alt"></i> Registrar Salida</h2>
+                    <div class="form-group">
+                        <label for="exitVisitorCode">Código del Visitante</label>
+                        <div class="input-with-icon">
+                            <i class="fas fa-qrcode"></i>
+                            <input type="text" id="exitVisitorCode" class="form-control" 
+                                   placeholder="Escanea o ingresa VS-XXXX">
+                        </div>
+                    </div>
+                    <div class="visitor-details" id="exitVisitorDetails" style="display: none;">
+                        <h4>Detalles del Visitante</h4>
+                        <div class="details-grid">
+                            <div><strong>Nombre:</strong> <span id="exitVisitorName">-</span></div>
+                            <div><strong>Empresa:</strong> <span id="exitVisitorCompany">-</span></div>
+                            <div><strong>Entrada:</strong> <span id="exitCheckInTime">-</span></div>
+                            <div><strong>Visita a:</strong> <span id="exitEmployee">-</span></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="exitNotes">Observaciones de Salida</label>
+                        <textarea id="exitNotes" class="form-control" rows="3" 
+                                  placeholder="Notas adicionales sobre la salida..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="exitMethod">Método de Salida</label>
+                        <select id="exitMethod" class="form-control">
+                            <option value="normal">Normal</option>
+                            <option value="emergency">Emergencia</option>
+                            <option value="forgot">Olvidó registrar</option>
+                        </select>
+                    </div>
+                    <button id="registerExit" class="btn btn-danger" disabled>
+                        <i class="fas fa-door-open"></i> Registrar Salida
+                    </button>
+                    
+                    <h2 class="section-title"><i class="fas fa-search"></i> Búsqueda Avanzada</h2>
+                    <div class="search-advanced">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <input type="date" id="searchDate" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <select id="searchEmployee" class="form-control">
+                                    <option value="">Todos los empleados</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <input type="text" id="searchVisitor" class="form-control" 
+                                   placeholder="Buscar por nombre, empresa o código">
+                        </div>
+                    </div>
+                    <div class="visitor-list search-results" id="searchResults">
+                        <div class="empty-state">
+                            <i class="fas fa-search"></i>
+                            <p>Ingrese criterios de búsqueda</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="reportesContent" class=" hidden">
+                <div class="card">
+                    <h2><i class="fas fa-chart-bar"></i> Reportes de Visitantes</h2>
+                    <div class="report-params">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="reportPeriod">Período del Reporte</label>
+                                <select id="reportPeriod" class="form-control">
+                                    <option value="today">Hoy</option>
+                                    <option value="yesterday">Ayer</option>
+                                    <option value="week">Esta semana</option>
+                                    <option value="last_week">Semana pasada</option>
+                                    <option value="month">Este mes</option>
+                                    <option value="last_month">Mes pasado</option>
+                                    <option value="quarter">Este trimestre</option>
+                                    <option value="year">Este año</option>
+                                    <option value="custom">Personalizado</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="reportType">Tipo de Reporte</label>
+                                <select id="reportType" class="form-control">
+                                    <option value="summary">Resumen general</option>
+                                    <option value="detailed">Detalle completo</option>
+                                    <!--option value="by_employee">Por empleado visitado</option>
+                                    <option value="by_purpose">Por motivo de visita</option>
+                                    <option value="by_time">Por hora del día</option>
+                                    <option value="by_company">Por empresa</option-->
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div id="customDateRange" class="hidden">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="startDate">Fecha Inicio</label>
+                                    <input type="date" id="startDate" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label for="endDate">Fecha Fin</label>
+                                    <input type="date" id="endDate" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!--div class="form-row">
+                            <div class="form-group">
+                                <label for="reportFormat">Formato de Salida</label>
+                                <select id="reportFormat" class="form-control">
+                                    <option value="html">Vista Web</option>
+                                    <option value="pdf">PDF</option>
+                                    <option value="excel">Excel</option>
+                                    <option value="csv">CSV</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="reportSort">Ordenar por</label>
+                                <select id="reportSort" class="form-control">
+                                    <option value="date_desc">Fecha (más reciente)</option>
+                                    <option value="date_asc">Fecha (más antigua)</option>
+                                    <option value="name_asc">Nombre (A-Z)</option>
+                                    <option value="name_desc">Nombre (Z-A)</option>
+                                    <option value="company_asc">Empresa (A-Z)</option>
+                                </select>
+                            </div>
+                        </div-->
+                        
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="includeInactive" checked> Incluir visitas finalizadas
+                            </label>
+                            <label>
+                                <input type="checkbox" id="includeNotes" checked> Incluir notas
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="report-actions">
+                        <button id="generateReport" class="btn btn-primary">
+                            <i class="fas fa-play"></i> Generar Reporte
+                        </button>
+                        <button id="exportReportExcel" class="btn btn-success" disabled>
+                            <i class="fas fa-file-excel"></i> Exportar Excel
+                        </button>
+                        <button id="exportReportPDF" class="btn btn-danger" disabled>
+                            <i class="fas fa-file-pdf"></i> Exportar PDF
+                        </button>
+                    </div>
+                    
+                    <div id="reportResults" class="report-results">
+                        <div class="report-header">
+                            <h3>Resultados del Reporte</h3>
+                            <div class="report-meta" id="reportMeta"></div>
+                        </div>
+                        <div id="reportData" class="report-data">
+                            <div class="empty-state">
+                                <i class="fas fa-chart-bar"></i>
+                                <p>Seleccione parámetros y genere un reporte para ver los datos aquí.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!--div class="card">
+                    <h2><i class="fas fa-download"></i> Exportar Datos</h2>
+                    <div class="export-options">
+                        <div class="export-option">
+                            <i class="fas fa-file-csv"></i>
+                            <h4>CSV</h4>
+                            <p>Formato compatible con Excel</p>
+                            <button id="exportCSV" class="btn">
+                                <i class="fas fa-download"></i> Exportar
+                            </button>
+                        </div>
+                        <div class="export-option">
+                            <i class="fas fa-file-pdf"></i>
+                            <h4>PDF</h4>
+                            <p>Documento listo para imprimir</p>
+                            <button id="exportPDF" class="btn">
+                                <i class="fas fa-download"></i> Exportar
+                            </button>
+                        </div>
+                        <div class="export-option">
+                            <i class="fas fa-file-excel"></i>
+                            <h4>Excel</h4>
+                            <p>Formato Excel (.xlsx)</p>
+                            <button id="exportExcel" class="btn">
+                                <i class="fas fa-download"></i> Exportar
+                            </button>
+                        </div>
+                        <div class="export-option">
+                            <i class="fas fa-print"></i>
+                            <h4>Imprimir</h4>
+                            <p>Impresión directa</p>
+                            <button id="printReport" class="btn">
+                                <i class="fas fa-print"></i> Imprimir
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <h2><i class="fas fa-history"></i> Reportes Guardados</h2>
+                    <div class="saved-reports" id="savedReports">
+                        <div class="saved-report">
+                            <div class="report-info">
+                                <h4>No hay reportes guardados</h4>
+                                <p>Los reportes guardados aparecerán aquí</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <h2><i class="fas fa-chart-pie"></i> Estadísticas Rápidas</h2>
+                    <div class="quick-stats">
+                        <div class="quick-stat">
+                            <span class="stat-label">Visitas Hoy</span>
+                            <span class="stat-value" id="quickToday">0</span>
+                        </div>
+                        <div class="quick-stat">
+                            <span class="stat-label">Tasa Ocupación</span>
+                            <span class="stat-value" id="quickOccupancy">0%</span>
+                        </div>
+                        <div class="quick-stat">
+                            <span class="stat-label">Duración Prom.</span>
+                            <span class="stat-value" id="quickAvgTime">0m</span>
+                        </div>
+                        <div class="quick-stat">
+                            <span class="stat-label">Empresas Únicas</span>
+                            <span class="stat-value" id="quickCompanies">0</span>
+                        </div>
+                    </div>
+                </div-->
+            </div>
+
+            <div id="configuracionContent" class="main-content full-width hidden">
+                <!-- TABS ADMINISTRATIVOS -->
+                <div class="admin-tabs-wrapper">
+                    <div class="admin-tab-buttons">
+                        <button class="admin-tab-btn active" data-admin-tab="general"><i class="fas fa-sliders-h"></i> General</button>
+                        <button class="admin-tab-btn" data-admin-tab="usuarios"><i class="fas fa-users-cog"></i> Usuarios</button>
+                        <button class="admin-tab-btn" data-admin-tab="empleados"><i class="fas fa-id-badge"></i> Empleados</button>
+                        <button class="admin-tab-btn" data-admin-tab="locales"><i class="fas fa-building"></i> Locales</button>
+                        <button class="admin-tab-btn" data-admin-tab="listas"><i class="fas fa-list-alt"></i> Listas de Control</button>
+                    </div>
+
+                    <!-- PESTAÑA GENERAL -->
+                    <div class="admin-tab-content active" id="admin-tab-general">
+                <div class="card">
+                    <h2><i class="fas fa-sliders-h"></i> Configuración del Sistema</h2>
+                    <div class="config-tabs">
+                        <div class="tab-buttons">
+                            <button class="tab-btn active" data-tab="general">General</button>
+                        </div>
+                        
+                        <div class="tab-content active" id="tab-general">
+                            <div class="form-group">
+                                <label for="companyName">Nombre de la Empresa</label>
+                                <input type="text" id="companyName" class="form-control" 
+                                       value="Mi Empresa S.A.">
+                            </div>
+                            <!--div class="form-group">
+                                <label for="companyLogo">Logo de la Empresa</label>
+                                <input type="file" id="companyLogo" class="form-control" 
+                                       accept="image/*">
+                            </div-->
+                            <div class="form-group">
+                                <label for="autoCheckout">Auto-checkout después de (horas)</label>
+                                <select id="autoCheckout" class="form-control">
+                                    <option value="4">4 horas</option>
+                                    <option value="8" selected>8 horas</option>
+                                    <option value="12">12 horas</option>
+                                    <option value="24">24 horas</option>
+                                    <option value="0">Desactivado</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="maxVisitors">Máximo de visitantes por día</label>
+                                <input type="number" id="maxVisitors" class="form-control" 
+                                       value="50" min="1" max="1000">
+                            </div>
+                            <!--div class="form-group">
+                                <label for="workHours">Horario de Trabajo</label>
+                                <div class="form-row">
+                                    <input type="time" id="workStart" class="form-control" 
+                                           value="08:00">
+                                    <span class="time-separator">a</span>
+                                    <input type="time" id="workEnd" class="form-control" 
+                                           value="18:00">
+                                </div>
+                            </div-->
+                        </div>
+                        
+                        <div class="tab-content" id="tab-security">
+                            <div class="form-group">
+                                <label for="sessionTimeout">Tiempo de expiración de sesión (minutos)</label>
+                                <input type="number" id="sessionTimeout" class="form-control" 
+                                       value="30" min="5" max="480">
+                            </div>
+                            <div class="form-group">
+                                <label for="requireId">Requerir identificación</label>
+                                <select id="requireId" class="form-control">
+                                    <option value="always">Siempre</option>
+                                    <option value="optional">Opcional</option>
+                                    <option value="never">Nunca</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableAuditLog" checked> Habilitar registro de auditoría
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableEncryption"> Habilitar encriptación de datos
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label for="passwordPolicy">Política de contraseñas</label>
+                                <select id="passwordPolicy" class="form-control">
+                                    <option value="low">Baja (4 caracteres)</option>
+                                    <option value="medium" selected>Media (8 caracteres)</option>
+                                    <option value="high">Alta (12 caracteres, especiales)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-content" id="tab-notifications">
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableEmailNotifications" checked> 
+                                    Habilitar notificaciones por correo
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label for="smtpServer">Servidor SMTP</label>
+                                <input type="text" id="smtpServer" class="form-control" 
+                                       value="smtp.gmail.com">
+                            </div>
+                            <div class="form-group">
+                                <label for="smtpPort">Puerto SMTP</label>
+                                <input type="number" id="smtpPort" class="form-control" 
+                                       value="587">
+                            </div>
+                            <div class="form-group">
+                                <label for="notificationEmail">Email para notificaciones</label>
+                                <input type="email" id="notificationEmail" class="form-control" 
+                                       placeholder="notificaciones@empresa.com">
+                            </div>
+                            <div class="form-group">
+                                <label>Notificar cuando:</label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="notifyNewVisitor" checked> 
+                                    Llega un nuevo visitante
+                                </label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="notifyCheckout" checked> 
+                                    Un visitante se va
+                                </label>
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="notifyLongStay"> 
+                                    Visita excede tiempo límite
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-content" id="tab-integrations">
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableCalendarIntegration"> 
+                                    Integración con Google Calendar
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableSlackIntegration"> 
+                                    Integración con Slack
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="enableAccessControl"> 
+                                    Integración con control de acceso
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label for="apiKey">API Key</label>
+                                <div class="input-with-button">
+                                    <input type="password" id="apiKey" class="form-control" 
+                                           value="••••••••••••••••" readonly>
+                                    <button type="button" id="showApiKey" class="btn btn-small">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button type="button" id="generateApiKey" class="btn btn-small">
+                                        <i class="fas fa-redo"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="tab-content" id="tab-backup">
+                            <div class="form-group">
+                                <label for="backupFrequency">Frecuencia de backup</label>
+                                <select id="backupFrequency" class="form-control">
+                                    <option value="daily">Diario</option>
+                                    <option value="weekly">Semanal</option>
+                                    <option value="monthly">Mensual</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="backupLocation">Ubicación de backup</label>
+                                <select id="backupLocation" class="form-control">
+                                    <option value="local">Local</option>
+                                    <option value="cloud">Cloud</option>
+                                    <option value="both">Ambos</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>
+                                    <input type="checkbox" id="autoBackup" checked> 
+                                    Backup automático
+                                </label>
+                            </div>
+                            <div class="backup-actions">
+                                <button id="backupNow" class="btn btn-primary">
+                                    <i class="fas fa-download"></i> Backup Ahora
+                                </button>
+                                <button id="restoreBackup" class="btn btn-secondary">
+                                    <i class="fas fa-upload"></i> Restaurar
+                                </button>
+                            </div>
+                            <div class="backup-history" id="backupHistory">
+                                <h4>Historial de Backups</h4>
+                                <div class="empty-state">
+                                    <p>No hay backups registrados</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="config-actions">
+                        <button id="saveSettings" class="btn btn-success">
+                            <i class="fas fa-save"></i> Guardar Configuración
+                        </button>
+                    </div>
+                </div>
+                    </div><!-- /admin-tab-general -->
+
+                    <!-- PESTAÑA USUARIOS -->
+                    <div class="admin-tab-content" id="admin-tab-usuarios">
+                <div class="card">
+                    <h2><i class="fas fa-users-cog"></i> Gestión de Usuarios (Recepcionistas)</h2>
+                    <div class="pager-search-row">
+                        <input type="text" id="searchUsers" class="form-control" placeholder="Buscar usuarios...">
+                        <button id="addUser" class="btn btn-primary" style="margin-left: auto; white-space: nowrap;">
+                            <i class="fas fa-user-plus"></i> Nuevo Usuario
+                        </button>
+                    </div>
+                    <div class="table-responsive" id="usersList">
+                        <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Cargando usuarios...</div>
+                    </div>
+                </div>
+                    </div><!-- /admin-tab-usuarios -->
+
+                    <!-- PESTAÑA EMPLEADOS -->
+                    <div class="admin-tab-content" id="admin-tab-empleados">
+                <div class="card">
+                    <h2><i class="fas fa-id-badge"></i> Gestión de Empleados / Autorizadores</h2>
+                    <div class="pager-search-row">
+                        <input type="text" id="searchEmployees" class="form-control" placeholder="Buscar empleados...">
+                        <button id="addEmployee" class="btn btn-primary" style="margin-left: auto; white-space: nowrap;">
+                            <i class="fas fa-plus"></i> Nuevo Empleado
+                        </button>
+                    </div>
+                    <div class="table-responsive" id="employeesList">
+                        <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Cargando empleados...</div>
+                    </div>
+                </div>
+                    </div><!-- /admin-tab-empleados -->
+
+                    <!-- PESTAÑA LOCALES -->
+                    <div class="admin-tab-content" id="admin-tab-locales">
+                <div class="card">
+                    <h2><i class="fas fa-building"></i> Gestión de Locales de Acceso</h2>
+                    <div class="pager-search-row">
+                        <input type="text" id="searchAccessAreas" class="form-control" placeholder="Buscar locales...">
+                        <button id="addAccessArea" class="btn btn-primary" style="margin-left: auto; white-space: nowrap;">
+                            <i class="fas fa-plus"></i> Nuevo Local
+                        </button>
+                    </div>
+                    <div class="table-responsive" id="accessAreasList">
+                        <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Cargando locales...</div>
+                    </div>
+                </div>
+                    </div><!-- /admin-tab-locales -->
+
+                    <!-- PESTAÑA LISTAS DE CONTROL -->
+                    <div class="admin-tab-content" id="admin-tab-listas">
+                <div class="card">
+                    <h2><i class="fas fa-list-alt"></i> Listas de Control (Blacklist / Whitelist)</h2>
+                    <div class="control-list-legend">
+                        <span class="badge-black"><i class="fas fa-ban"></i> Lista Negra</span>
+                        <span class="badge-white"><i class="fas fa-star"></i> Lista Blanca</span>
+                    </div>
+                    <div class="pager-search-row">
+                        <input type="text" id="searchControlList" class="form-control" placeholder="Buscar en lista...">
+                        <button id="addControlEntry" class="btn btn-primary" style="margin-left: auto; white-space: nowrap;">
+                            <i class="fas fa-plus"></i> Agregar a Lista
+                        </button>
+                    </div>
+                    <div class="table-responsive" id="controlListTable">
+                        <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i> Cargando lista...</div>
+                    </div>
+                </div>
+                    </div><!-- /admin-tab-listas -->
+
+                </div><!-- /admin-tabs-wrapper -->
+            </div><!-- /configuracionContent -->
+        </div>
+
+        <footer>
+            <div class="footer-content">
+                <div class="footer-left">
+                    <p><strong>Sistema de Gestión de Visitantes v2.0</strong> © 2023</p>
+                    <p id="systemStatus" class="status-online">
+                        <i class="fas fa-circle"></i> Sistema en línea
+                    </p>
+                </div>
+                <div class="footer-right">
+                    <p id="footerStats">
+                        <span id="footerVisitors">0</span> visitantes hoy | 
+                        <span id="currentTime">Cargando hora...</span> | 
+                        <span id="serverStatus">Servidor: OK</span>
+                    </p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal para Check-in Rápido -->
+    <div id="quickCheckinModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-bolt"></i> Check-in Rápido</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="quickName">Nombre</label>
+                    <input type="text" id="quickName" class="form-control" 
+                           placeholder="Nombre del visitante">
+                </div>
+                <div class="form-group">
+                    <label for="quickCompany">Empresa</label>
+                    <input type="text" id="quickCompany" class="form-control" 
+                           placeholder="Empresa (opcional)">
+                </div>
+                <div class="form-group">
+                    <label for="quickEmployee">Visita a</label>
+                    <select id="quickEmployee" class="form-control">
+                        <option value="">Seleccionar empleado</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmQuickCheckin" class="btn btn-primary">
+                    <i class="fas fa-check"></i> Registrar
+                </button>
+                <button class="btn btn-secondary modal-close">
+                    <i class="fas fa-times"></i> Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODALES CRUD ===== -->
+
+    <!-- Modal: Usuario -->
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="userModalTitle"><i class="fas fa-user"></i> Usuario</h3>
+                <button class="modal-close" data-modal="userModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="userModalId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Usuario *</label>
+                        <input type="text" id="userModalUsername" class="form-control" placeholder="usuario">
+                    </div>
+                    <div class="form-group">
+                        <label>Nombre Completo *</label>
+                        <input type="text" id="userModalFullName" class="form-control" placeholder="Nombre y apellidos">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Correo Electrónico</label>
+                        <input type="email" id="userModalEmail" class="form-control" placeholder="correo@empresa.cu">
+                    </div>
+                    <div class="form-group">
+                        <label>Rol *</label>
+                        <select id="userModalRole" class="form-control">
+                            <option value="receptionist">Recepcionista</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Contraseña <small id="passwordHint">(dejar vacío para no cambiar)</small></label>
+                    <input type="password" id="userModalPassword" class="form-control" placeholder="Nueva contraseña...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveUserBtn" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
+                <button class="btn btn-secondary modal-close" data-modal="userModal"><i class="fas fa-times"></i> Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Empleado -->
+    <div id="employeeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="employeeModalTitle"><i class="fas fa-id-badge"></i> Empleado</h3>
+                <button class="modal-close" data-modal="employeeModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="employeeModalId">
+                <div class="form-group">
+                    <label>Nombre Completo *</label>
+                    <input type="text" id="employeeModalName" class="form-control" placeholder="Nombre completo">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Departamento</label>
+                        <input type="text" id="employeeModalDept" class="form-control" placeholder="Ej: Informática">
+                    </div>
+                    <div class="form-group">
+                        <label>Correo</label>
+                        <input type="email" id="employeeModalEmail" class="form-control" placeholder="nombre@empresa.cu">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveEmployeeBtn" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
+                <button class="btn btn-secondary modal-close" data-modal="employeeModal"><i class="fas fa-times"></i> Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Local de Acceso -->
+    <div id="accessAreaModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="accessAreaModalTitle"><i class="fas fa-building"></i> Local de Acceso</h3>
+                <button class="modal-close" data-modal="accessAreaModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="accessAreaModalId">
+                <div class="form-group">
+                    <label>Nombre del Local *</label>
+                    <input type="text" id="accessAreaModalName" class="form-control" placeholder="Ej: Laboratorio 1">
+                </div>
+                <div class="form-group">
+                    <label>Tipo *</label>
+                    <select id="accessAreaModalType" class="form-control">
+                        <option value="Oficina">Oficina</option>
+                        <option value="Laboratorio">Laboratorio</option>
+                        <option value="Piso">Piso</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Descripción</label>
+                    <textarea id="accessAreaModalDesc" class="form-control" rows="2" placeholder="Descripción opcional..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveAccessAreaBtn" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
+                <button class="btn btn-secondary modal-close" data-modal="accessAreaModal"><i class="fas fa-times"></i> Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Lista de Control -->
+    <div id="controlListModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="controlListModalTitle"><i class="fas fa-list-alt"></i> Lista de Control</h3>
+                <button class="modal-close" data-modal="controlListModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="controlListModalId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Número de Identificación *</label>
+                        <input type="text" id="controlListModalCI" class="form-control" placeholder="CI / Pasaporte">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Lista *</label>
+                        <select id="controlListModalType" class="form-control">
+                            <option value="black">&#128683; Lista Negra (Restricción)</option>
+                            <option value="white">&#11088; Lista Blanca (VIP/Directivo)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Motivo *</label>
+                    <textarea id="controlListModalReason" class="form-control" rows="3" placeholder="Describa el motivo de la inclusión en la lista..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveControlListBtn" class="btn btn-success"><i class="fas fa-save"></i> Guardar</button>
+                <button class="btn btn-secondary modal-close" data-modal="controlListModal"><i class="fas fa-times"></i> Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div id="notification" class="notification"></div>
+
+    <!-- Scripts -->
+    <script src="<?php echo APP_URL; ?>/frontend/js/chart.js"></script>
+    <script src="<?php echo APP_URL; ?>/frontend/js/JsBarcode.all.min.js"></script>
+    <script src="<?php echo APP_URL; ?>/frontend/js/api-service.js"></script>
+    <script src="<?php echo APP_URL; ?>/frontend/js/paginator.js"></script>
+    <script src="<?php echo APP_URL; ?>/frontend/js/app.js"></script>
+</body>
+</html>
