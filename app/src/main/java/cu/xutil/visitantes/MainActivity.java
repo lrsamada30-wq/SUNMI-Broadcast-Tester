@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import android.webkit.RenderProcessGoneDetail;
 
 public class MainActivity extends AppCompatActivity {
     private static final int REQ_CAMERA=4101, REQ_SCAN=4102;
