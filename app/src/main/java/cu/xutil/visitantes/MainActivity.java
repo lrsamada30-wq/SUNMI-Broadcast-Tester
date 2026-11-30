@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
           +"var field=document.getElementById('visitorId');if(!field)return;"
           +"window.onNativeQrScanned=function(value){  if (typeof value !== 'string') return; const cleanValue = value.trim(); let ci = '';  let fullName = ''; if (cleanValue.toUpperCase().includes('CI:')) { const lines = cleanValue.split(/[\r\n]+/);let name = '';let surnames = '';lines.forEach(line => { const cleanLine = line.trim();const upper = cleanLine.toUpperCase();"
         +"if (upper.startsWith('CI:')) {ci = cleanLine.substring(3).trim();} else if (upper.startsWith('N:')) {name = cleanLine.substring(2).trim();} else if (upper.startsWith('A:')) {surnames = cleanLine.substring(2).trim();}});"
-           +"if (ci) {fullName = `${name} ${surnames}`.replace(/\s+/g, ' ').trim();}}var f=document.getElementById('visitorId');if(!f)return;"
+           +"if (ci) {fullName = (name+' '+surnames).replace(/\\s+/g,' ').trim();}}var f=document.getElementById('visitorId');if(!f)return;"
           +"f.value=ci;var n=document.getElementById('visitorName');if (n) n.value=fullName;f.dispatchEvent(new Event('input',{bubbles:true}));"
           +"f.dispatchEvent(new Event('change',{bubbles:true}));};"
           +"if(document.getElementById('nativeQrScanButton'))return;"
