@@ -37,26 +37,37 @@ public class MainActivity extends AppCompatActivity {
         webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.addJavascriptInterface(new AndroidBridge(),"AndroidScanner");
         webView.setWebChromeClient(new WebChromeClient());
-        WebView.setWebContentsDebuggingEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return route(r.getUrl());
             }
             @SuppressWarnings("deprecation")
-            @Override public boolean shouldOverrideUrlLoading(WebView v,String url) {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return route(Uri.parse(url));
             }
             private boolean route(Uri uri) {
                 if ("https".equalsIgnoreCase(uri.getScheme()) && ALLOWED_HOST.equalsIgnoreCase(uri.getHost())) return false;
-                if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                    startActivity(new Intent(Intent.ACTION_VIEW,uri));
+                if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (Exception e) { Toast.makeText(MainActivity.this, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show(); }
+                }
                 return true;
             }
-            @Override public void onPageFinished(WebView v,String url) {
-                super.onPageFinished(v,url);
-                if (url!=null && url.startsWith(APP_URL)) injectQrButton();
+            @Override public void onPageFinished(WebView v, String url) {
+                super.onPageFinished(v, url);
+                if (url != null && url.startsWith(APP_URL)) {
+                    v.postDelayed(() -> injectQrButton(), 300);
+                }
             }
-            @Override public void onReceivedSslError(WebView v,SslErrorHandler h,SslError e) { h.cancel(); }
+            @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+                h.cancel();
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (webView != null) { webView.destroy(); webView = null; }
+                Toast.makeText(MainActivity.this, "Motor web reiniciado", Toast.LENGTH_SHORT).show();
+                recreate();
+                return true;
+            }
         });
         webView.loadUrl(APP_URL);
     }
@@ -65,10 +76,10 @@ public class MainActivity extends AppCompatActivity {
     private void injectQrButton() {
         String js="(function(){"
           +"var field=document.getElementById('visitorId');if(!field)return;"
-          +"window.onNativeQrScanned=function(value){ const cleanValue = value.trim(); let ci = '';  let fullName = ''; if (cleanValue.toUpperCase().includes('CI:')) { const lines = cleanValue.split(/[\r\n]+/);let name = '';let surnames = '';lines.forEach(line => { const cleanLine = line.trim();const upper = cleanLine.toUpperCase();"
+          +"window.onNativeQrScanned=function(value){  if (typeof value !== 'string') return; const cleanValue = value.trim(); let ci = '';  let fullName = ''; if (cleanValue.toUpperCase().includes('CI:')) { const lines = cleanValue.split(/[\r\n]+/);let name = '';let surnames = '';lines.forEach(line => { const cleanLine = line.trim();const upper = cleanLine.toUpperCase();"
         +"if (upper.startsWith('CI:')) {ci = cleanLine.substring(3).trim();} else if (upper.startsWith('N:')) {name = cleanLine.substring(2).trim();} else if (upper.startsWith('A:')) {surnames = cleanLine.substring(2).trim();}});"
            +"if (ci) {fullName = `${name} ${surnames}`.replace(/\s+/g, ' ').trim();}}var f=document.getElementById('visitorId');if(!f)return;"
-          +"f.value=ci;var n=document.getElementById('visitorName');n.value=fullName;f.dispatchEvent(new Event('input',{bubbles:true}));"
+          +"f.value=ci;var n=document.getElementById('visitorName');if (n) n.value=fullName;f.dispatchEvent(new Event('input',{bubbles:true}));"
           +"f.dispatchEvent(new Event('change',{bubbles:true}));};"
           +"if(document.getElementById('nativeQrScanButton'))return;"
           +"var b=document.createElement('button');b.id='nativeQrScanButton';b.type='button';"
