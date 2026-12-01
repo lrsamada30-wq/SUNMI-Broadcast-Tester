@@ -21,7 +21,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
@@ -171,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 Toast.makeText(this,"Probando conexión...",Toast.LENGTH_SHORT).show();
                 testServer(normalized, (ok, message) -> {
-                    if(!isFinishing()) new AlertDialog.Builder(this)
+                    if(!isFinishing() && !isDestroyed()) new AlertDialog.Builder(this)
                             .setTitle(ok?"Conexión disponible":"No se pudo conectar")
                             .setMessage(message)
                             .setPositiveButton("Aceptar",null).show();
