@@ -2,9 +2,12 @@ package cu.xutil.visitantes;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
@@ -12,24 +15,56 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.app.AlertDialog;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import android.webkit.RenderProcessGoneDetail;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends AppCompatActivity {
     private static final int REQ_CAMERA=4101, REQ_SCAN=4102;
-    private static final String APP_URL="https://visitantes.xutil.cu/";
-    private static final String ALLOWED_HOST="visitantes.xutil.cu";
+    private static final String DEFAULT_URL="https://visitantes.xutil.cu/";
+    private static final String PREFS="visitantes_settings";
+    private static final String KEY_APP_URL="app_url";
     private WebView webView;
     private boolean pendingScan=false;
+    private String appUrl;
+    private Uri appOrigin;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        appUrl=normalizeUrl(getPreferencesUrl());
+        if(appUrl==null) appUrl=DEFAULT_URL;
+        appOrigin=Uri.parse(appUrl);
+
+        FrameLayout root=new FrameLayout(this);
         webView=new WebView(this);
-        setContentView(webView);
+        root.addView(webView,new FrameLayout.LayoutParams(-1,-1));
+
+        // Acceso nativo a la configuración: no depende de que cargue el servidor.
+        Button settingsButton=new Button(this);
+        settingsButton.setText("⚙");
+        settingsButton.setTextSize(20);
+        settingsButton.setContentDescription("Configurar servidor");
+        settingsButton.setMinWidth(0);
+        settingsButton.setMinimumWidth(0);
+        settingsButton.setPadding(8,0,8,0);
+        FrameLayout.LayoutParams settingsParams=new FrameLayout.LayoutParams(
+                dp(52),dp(48),Gravity.TOP|Gravity.END);
+        settingsParams.setMargins(0,dp(8),dp(8),0);
+        root.addView(settingsButton,settingsParams);
+        settingsButton.setOnClickListener(v -> showServerSettings());
+        setContentView(root);
+
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
@@ -47,7 +82,7 @@ public class MainActivity extends AppCompatActivity {
                 return route(Uri.parse(url));
             }
             private boolean route(Uri uri) {
-                if ("https".equalsIgnoreCase(uri.getScheme()) && ALLOWED_HOST.equalsIgnoreCase(uri.getHost())) return false;
+                if(isSameOrigin(uri)) return false;
                 if ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                     catch (Exception e) { Toast.makeText(MainActivity.this, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show(); }
@@ -56,12 +91,13 @@ public class MainActivity extends AppCompatActivity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 super.onPageFinished(v, url);
-                if (url != null && url.startsWith(APP_URL)) {
+                if (url != null && isSameOrigin(Uri.parse(url))) {
                     v.postDelayed(() -> injectQrButton(), 300);
                 }
             }
             @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
                 h.cancel();
+                Toast.makeText(MainActivity.this,"Error de certificado HTTPS. Se canceló la conexión.",Toast.LENGTH_LONG).show();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (webView != null) { webView.destroy(); webView = null; }
@@ -70,11 +106,124 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
-        webView.loadUrl(APP_URL);
+        webView.loadUrl(appUrl);
     }
 
-    // El frontend ya interpreta N:, A: y CI: dentro de processScannedData().
-      private void injectQrButton() {
+    private int dp(int value) { return (int)(value*getResources().getDisplayMetrics().density+0.5f); }
+
+    private String getPreferencesUrl() {
+        return getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_APP_URL,DEFAULT_URL);
+    }
+
+    private String normalizeUrl(String value) {
+        if(value==null) return null;
+        String candidate=value.trim();
+        if(candidate.isEmpty()) return null;
+        if(!candidate.matches("(?i)^https://.+")) candidate="https://"+candidate;
+        Uri uri;
+        try { uri=Uri.parse(candidate); } catch(Exception e) { return null; }
+        if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null ||
+                uri.getHost().trim().isEmpty() || uri.getUserInfo()!=null ||
+                uri.getQuery()!=null || uri.getFragment()!=null) return null;
+        if(uri.getPort()!=-1 && (uri.getPort()<1 || uri.getPort()>65535)) return null;
+        return candidate.endsWith("/") ? candidate : candidate+"/";
+    }
+
+    private boolean isSameOrigin(Uri uri) {
+        return uri!=null && appOrigin!=null &&
+                "https".equalsIgnoreCase(uri.getScheme()) &&
+                appOrigin.getHost()!=null && appOrigin.getHost().equalsIgnoreCase(uri.getHost()) &&
+                effectivePort(appOrigin)==effectivePort(uri);
+    }
+
+    private int effectivePort(Uri uri) {
+        return uri.getPort()==-1 ? 443 : uri.getPort();
+    }
+
+    private void showServerSettings() {
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad=dp(20);
+        panel.setPadding(pad,dp(8),pad,0);
+        TextView explanation=new TextView(this);
+        explanation.setText("Dirección HTTPS del sistema Visitantes. El cambio se guarda en este dispositivo y no requiere reinstalar la APK.");
+        panel.addView(explanation);
+        EditText urlInput=new EditText(this);
+        urlInput.setSingleLine(true);
+        urlInput.setHint("https://servidor/visitantes/");
+        urlInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        urlInput.setText(appUrl);
+        panel.addView(urlInput,new LinearLayout.LayoutParams(-1,dp(52)));
+
+        AlertDialog dialog=new AlertDialog.Builder(this)
+                .setTitle("Configuración del servidor")
+                .setView(panel)
+                .setNegativeButton("Cancelar",null)
+                .setNeutralButton("Probar conexión",null)
+                .setPositiveButton("Guardar y conectar",null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                String normalized=normalizeUrl(urlInput.getText().toString());
+                if(normalized==null) {
+                    urlInput.setError("Introduce una dirección HTTPS válida, sin parámetros");
+                    return;
+                }
+                Toast.makeText(this,"Probando conexión...",Toast.LENGTH_SHORT).show();
+                testServer(normalized, (ok, message) -> {
+                    if(!isFinishing()) new AlertDialog.Builder(this)
+                            .setTitle(ok?"Conexión disponible":"No se pudo conectar")
+                            .setMessage(message)
+                            .setPositiveButton("Aceptar",null).show();
+                });
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String normalized=normalizeUrl(urlInput.getText().toString());
+                if(normalized==null) {
+                    urlInput.setError("Introduce una dirección HTTPS válida, sin parámetros");
+                    return;
+                }
+                getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_APP_URL,normalized).apply();
+                appUrl=normalized;
+                appOrigin=Uri.parse(normalized);
+                dialog.dismiss();
+                webView.clearHistory();
+                webView.loadUrl(appUrl);
+                Toast.makeText(this,"Servidor guardado",Toast.LENGTH_SHORT).show();
+            });
+        });
+        dialog.show();
+    }
+
+    private interface ConnectionCallback { void result(boolean ok,String message); }
+
+    private void testServer(String target, ConnectionCallback callback) {
+        new Thread(() -> {
+            HttpURLConnection connection=null;
+            boolean ok=false;
+            String message;
+            try {
+                connection=(HttpURLConnection)new URL(target).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("Range","bytes=0-0");
+                int code=connection.getResponseCode();
+                ok=code>=200 && code<500;
+                message="Servidor: "+target+"\nCódigo HTTP: "+code+
+                        (ok?"\nEl servidor respondió.":"\nEl servidor devolvió un error.");
+            } catch(Exception e) {
+                message="No se pudo establecer conexión con:\n"+target+"\n\n"+e.getMessage();
+            } finally { if(connection!=null) connection.disconnect(); }
+            final boolean result=ok;
+            final String detail=message;
+            runOnUiThread(() -> callback.result(result,detail));
+        }).start();
+    }
+
+    // El frontend interpreta N:, A: y CI: en su lógica de lectura.
+    private void injectQrButton() {
         String js = "(function(){"
             + "var field=document.getElementById('visitorId');if(!field)return;"
             + "window.onNativeQrScanned=function(value){"
