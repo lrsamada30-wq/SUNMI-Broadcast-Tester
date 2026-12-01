@@ -2,12 +2,9 @@ package cu.xutil.visitantes;
 
 import android.Manifest;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
@@ -15,14 +12,12 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
+import android.webkit.WebSettings;
 import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
-import androidx.appcompat.app.AlertDialog;
+import android.text.InputType;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -42,35 +37,22 @@ public class MainActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        appUrl=normalizeUrl(getPreferencesUrl());
+
+        // Se conserva el arranque original: WebView como vista principal, sin
+        // FrameLayout, botones nativos superpuestos ni cambios de tema.
+        appUrl=normalizeUrl(getSharedPreferences(PREFS,MODE_PRIVATE)
+                .getString(KEY_APP_URL,DEFAULT_URL));
         if(appUrl==null) appUrl=DEFAULT_URL;
         appOrigin=Uri.parse(appUrl);
 
-        FrameLayout root=new FrameLayout(this);
         webView=new WebView(this);
-        root.addView(webView,new FrameLayout.LayoutParams(-1,-1));
-
-        // Acceso nativo a la configuración: no depende de que cargue el servidor.
-        Button settingsButton=new Button(this);
-        settingsButton.setText("⚙");
-        settingsButton.setTextSize(20);
-        settingsButton.setContentDescription("Configurar servidor");
-        settingsButton.setMinWidth(0);
-        settingsButton.setMinimumWidth(0);
-        settingsButton.setPadding(8,0,8,0);
-        FrameLayout.LayoutParams settingsParams=new FrameLayout.LayoutParams(
-                dp(52),dp(48),Gravity.TOP|Gravity.END);
-        settingsParams.setMargins(0,dp(8),dp(8),0);
-        root.addView(settingsButton,settingsParams);
-        settingsButton.setOnClickListener(v -> showServerSettings());
-        setContentView(root);
-
+        setContentView(webView);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
         webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setAllowContentAccess(false);
-        webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        webView.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.addJavascriptInterface(new AndroidBridge(),"AndroidScanner");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
@@ -97,7 +79,7 @@ public class MainActivity extends AppCompatActivity {
             }
             @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
                 h.cancel();
-                Toast.makeText(MainActivity.this,"Error de certificado HTTPS. Se canceló la conexión.",Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this,"Error de certificado HTTPS.",Toast.LENGTH_LONG).show();
             }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 if (webView != null) { webView.destroy(); webView = null; }
@@ -106,13 +88,14 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
+
+        // Mantiene el acceso a ajustes incluso si la página todavía no termina
+        // de cargar. Un toque prolongado sobre el WebView abre la configuración.
+        webView.setOnLongClickListener(v -> {
+            showServerSettings();
+            return true;
+        });
         webView.loadUrl(appUrl);
-    }
-
-    private int dp(int value) { return (int)(value*getResources().getDisplayMetrics().density+0.5f); }
-
-    private String getPreferencesUrl() {
-        return getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_APP_URL,DEFAULT_URL);
     }
 
     private String normalizeUrl(String value) {
@@ -136,60 +119,47 @@ public class MainActivity extends AppCompatActivity {
                 effectivePort(appOrigin)==effectivePort(uri);
     }
 
-    private int effectivePort(Uri uri) {
-        return uri.getPort()==-1 ? 443 : uri.getPort();
-    }
+    private int effectivePort(Uri uri) { return uri.getPort()==-1 ? 443 : uri.getPort(); }
 
     private void showServerSettings() {
-        LinearLayout panel=new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        int pad=dp(20);
-        panel.setPadding(pad,dp(8),pad,0);
-        TextView explanation=new TextView(this);
-        explanation.setText("Dirección HTTPS del sistema Visitantes. El cambio se guarda en este dispositivo y no requiere reinstalar la APK.");
-        panel.addView(explanation);
-        EditText urlInput=new EditText(this);
-        urlInput.setSingleLine(true);
-        urlInput.setHint("https://servidor/visitantes/");
-        urlInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        urlInput.setText(appUrl);
-        panel.addView(urlInput,new LinearLayout.LayoutParams(-1,dp(52)));
-
+        if(isFinishing()) return;
+        EditText input=new EditText(this);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint("https://servidor/visitantes/");
+        input.setText(appUrl);
+        input.setSelectAllOnFocus(true);
         AlertDialog dialog=new AlertDialog.Builder(this)
-                .setTitle("Configuración del servidor")
-                .setView(panel)
+                .setTitle("Servidor de Visitantes")
+                .setMessage("Introduce la dirección HTTPS. Mantén pulsada la pantalla para volver a abrir estos ajustes.")
+                .setView(input)
                 .setNegativeButton("Cancelar",null)
                 .setNeutralButton("Probar conexión",null)
                 .setPositiveButton("Guardar y conectar",null)
                 .create();
         dialog.setOnShowListener(ignored -> {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                String normalized=normalizeUrl(urlInput.getText().toString());
-                if(normalized==null) {
-                    urlInput.setError("Introduce una dirección HTTPS válida, sin parámetros");
-                    return;
-                }
-                Toast.makeText(this,"Probando conexión...",Toast.LENGTH_SHORT).show();
-                testServer(normalized, (ok, message) -> {
-                    if(!isFinishing() && !isDestroyed()) new AlertDialog.Builder(this)
+                String target=normalizeUrl(input.getText().toString());
+                if(target==null) { input.setError("Dirección HTTPS no válida"); return; }
+                testServer(target,(ok,message) -> {
+                    if(!isFinishing()) new AlertDialog.Builder(MainActivity.this)
                             .setTitle(ok?"Conexión disponible":"No se pudo conectar")
-                            .setMessage(message)
-                            .setPositiveButton("Aceptar",null).show();
+                            .setMessage(message).setPositiveButton("Aceptar",null).show();
                 });
             });
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String normalized=normalizeUrl(urlInput.getText().toString());
-                if(normalized==null) {
-                    urlInput.setError("Introduce una dirección HTTPS válida, sin parámetros");
-                    return;
-                }
-                getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_APP_URL,normalized).apply();
-                appUrl=normalized;
-                appOrigin=Uri.parse(normalized);
+                String target=normalizeUrl(input.getText().toString());
+                if(target==null) { input.setError("Dirección HTTPS no válida"); return; }
+                getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_APP_URL,target).apply();
+                appUrl=target;
+                appOrigin=Uri.parse(target);
                 dialog.dismiss();
-                webView.clearHistory();
-                webView.loadUrl(appUrl);
-                Toast.makeText(this,"Servidor guardado",Toast.LENGTH_SHORT).show();
+                if(webView!=null) {
+                    webView.stopLoading();
+                    webView.clearHistory();
+                    webView.loadUrl(appUrl);
+                }
+                Toast.makeText(MainActivity.this,"Servidor guardado",Toast.LENGTH_SHORT).show();
             });
         });
         dialog.show();
@@ -198,7 +168,7 @@ public class MainActivity extends AppCompatActivity {
     private interface ConnectionCallback { void result(boolean ok,String message); }
 
     private void testServer(String target, ConnectionCallback callback) {
-        new Thread(() -> {
+        Thread worker=new Thread(() -> {
             HttpURLConnection connection=null;
             boolean ok=false;
             String message;
@@ -208,53 +178,49 @@ public class MainActivity extends AppCompatActivity {
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(8000);
                 connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("Range","bytes=0-0");
-                int code=connection.getResponseCode();
-                ok=code>=200 && code<500;
-                message="Servidor: "+target+"\nCódigo HTTP: "+code+
-                        (ok?"\nEl servidor respondió.":"\nEl servidor devolvió un error.");
+                int status=connection.getResponseCode();
+                ok=status>=200 && status<500;
+                message="Servidor: "+target+"\nCódigo HTTP: "+status;
             } catch(Exception e) {
-                message="No se pudo establecer conexión con:\n"+target+"\n\n"+e.getMessage();
+                message="No se pudo conectar con:\n"+target+"\n"+e.getClass().getSimpleName()+": "+e.getMessage();
             } finally { if(connection!=null) connection.disconnect(); }
             final boolean result=ok;
             final String detail=message;
-            runOnUiThread(() -> callback.result(result,detail));
-        }).start();
+            runOnUiThread(() -> { if(!isFinishing()) callback.result(result,detail); });
+        });
+        worker.setName("server-connection-test");
+        worker.start();
     }
 
-    // El frontend interpreta N:, A: y CI: en su lógica de lectura.
+    // Se conserva el comportamiento original del escáner; el botón de ajustes
+    // se añade desde JavaScript para no modificar la jerarquía de vistas nativa.
     private void injectQrButton() {
         String js = "(function(){"
-            + "var field=document.getElementById('visitorId');if(!field)return;"
+            + "var field=document.getElementById('visitorId');"
+            + "if(field){"
             + "window.onNativeQrScanned=function(value){"
             + "  if(typeof value!=='string')return;"
-            + "  var cleanValue=value.trim();"
-            + "  var ci='',name='',surnames='';"
+            + "  var cleanValue=value.trim();var ci='',name='',surnames='';"
             + "  if(cleanValue.toUpperCase().indexOf('CI:')!==-1){"
             + "    var lines=cleanValue.split(/[\\r\\n]+/);"
-            + "    lines.forEach(function(line){"
-            + "      var cleanLine=line.trim();var upper=cleanLine.toUpperCase();"
-            + "      if(upper.indexOf('CI:')===0){ci=cleanLine.substring(3).trim();}"
-            + "      else if(upper.indexOf('N:')===0){name=cleanLine.substring(2).trim();}"
-            + "      else if(upper.indexOf('A:')===0){surnames=cleanLine.substring(2).trim();}"
-            + "    });"
-            + "  }"
+            + "    lines.forEach(function(line){var cleanLine=line.trim();var upper=cleanLine.toUpperCase();"
+            + "      if(upper.indexOf('CI:')===0)ci=cleanLine.substring(3).trim();"
+            + "      else if(upper.indexOf('N:')===0)name=cleanLine.substring(2).trim();"
+            + "      else if(upper.indexOf('A:')===0)surnames=cleanLine.substring(2).trim();});}"
             + "  var fullName=(name+' '+surnames).replace(/\\s+/g,' ').trim();"
-            + "  var f=document.getElementById('visitorId');if(!f)return;"
-            + "  var n=document.getElementById('visitorName');"
-            + "  if(ci){f.value=ci;}else if(!fullName){f.value=cleanValue;}"
-            + "  if(n){n.value=fullName;}"
-            + "  f.dispatchEvent(new Event('input',{bubbles:true}));"
-            + "  f.dispatchEvent(new Event('change',{bubbles:true}));"
-            + "  if(n){n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));}"
-            + "};"
-            + "if(document.getElementById('nativeQrScanButton'))return;"
-            + "var b=document.createElement('button');b.id='nativeQrScanButton';b.type='button';"
-            + "b.textContent='\\uD83D\\uDCF7 Escanear QR';"
-            + "b.style.cssText='display:block;width:100%;margin-top:8px;padding:12px;"
-            + "border:0;border-radius:6px;background:#1769aa;color:#fff;font-size:16px;font-weight:600;';"
-            + "b.addEventListener('click',function(){if(window.AndroidScanner)window.AndroidScanner.scanQr();});"
-            + "field.parentNode.appendChild(b);})();";
+            + "  var f=document.getElementById('visitorId');if(!f)return;var n=document.getElementById('visitorName');"
+            + "  if(ci)f.value=ci;else if(!fullName)f.value=cleanValue;if(n)n.value=fullName;"
+            + "  f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new Event('change',{bubbles:true}));"
+            + "  if(n){n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));}};"
+            + "if(!document.getElementById('nativeQrScanButton')){var b=document.createElement('button');"
+            + "b.id='nativeQrScanButton';b.type='button';b.textContent='📷 Escanear QR';"
+            + "b.style.cssText='display:block;width:100%;margin-top:8px;padding:12px;border:0;border-radius:6px;background:#1769aa;color:#fff;font-size:16px;font-weight:600;';"
+            + "b.addEventListener('click',function(){if(window.AndroidScanner)window.AndroidScanner.scanQr();});field.parentNode.appendChild(b);}}"
+            + "if(!document.getElementById('nativeServerSettingsButton')){var s=document.createElement('button');"
+            + "s.id='nativeServerSettingsButton';s.type='button';s.textContent='⚙ Servidor';"
+            + "s.style.cssText='position:fixed;z-index:2147483647;top:8px;right:8px;padding:8px 12px;border:0;border-radius:5px;background:#444;color:white;font-size:14px;';"
+            + "s.addEventListener('click',function(){if(window.AndroidScanner)window.AndroidScanner.configureServer();});"
+            + "document.body.appendChild(s);}})();";
         webView.evaluateJavascript(js, null);
     }
 
@@ -267,7 +233,11 @@ public class MainActivity extends AppCompatActivity {
                 } else openQrScanner();
             });
         }
+        @JavascriptInterface public void configureServer() {
+            runOnUiThread(() -> showServerSettings());
+        }
     }
+
     private void openQrScanner() {
         pendingScan=false;
         startActivityForResult(new Intent(this,QrScannerActivity.class),REQ_SCAN);
@@ -281,7 +251,7 @@ public class MainActivity extends AppCompatActivity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==REQ_SCAN && resultCode==RESULT_OK && data!=null) {
+        if(requestCode==REQ_SCAN && resultCode==RESULT_OK && data!=null && webView!=null) {
             String value=data.getStringExtra(QrScannerActivity.EXTRA_QR_VALUE);
             if(value!=null && !value.trim().isEmpty()) {
                 String quoted=org.json.JSONObject.quote(value);
