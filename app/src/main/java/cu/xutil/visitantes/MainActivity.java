@@ -74,21 +74,39 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // El frontend ya interpreta N:, A: y CI: dentro de processScannedData().
-    private void injectQrButton() {
-        String js="(function(){"
-          +"var field=document.getElementById('visitorId');if(!field)return;"
-          +"window.onNativeQrScanned=function(value){  if (typeof value !== 'string') return; const cleanValue = value.trim(); let ci = '';  let fullName = ''; if (cleanValue.toUpperCase().includes('CI:')) { const lines = cleanValue.split(/[\r\n]+/);let name = '';let surnames = '';lines.forEach(line => { const cleanLine = line.trim();const upper = cleanLine.toUpperCase();"
-        +"if (upper.startsWith('CI:')) {ci = cleanLine.substring(3).trim();} else if (upper.startsWith('N:')) {name = cleanLine.substring(2).trim();} else if (upper.startsWith('A:')) {surnames = cleanLine.substring(2).trim();}});"
-           +"if (ci) {fullName = (name+' '+surnames).replace(/\\s+/g,' ').trim();}}var f=document.getElementById('visitorId');if(!f)return;"
-          +"f.value=ci;var n=document.getElementById('visitorName');if (n) n.value=fullName;f.dispatchEvent(new Event('input',{bubbles:true}));"
-          +"f.dispatchEvent(new Event('change',{bubbles:true}));};"
-          +"if(document.getElementById('nativeQrScanButton'))return;"
-          +"var b=document.createElement('button');b.id='nativeQrScanButton';b.type='button';"
-          +"b.textContent='📷 Escanear QR';b.style.cssText='display:block;width:100%;margin-top:8px;padding:12px;"
-          +"border:0;border-radius:6px;background:#1769aa;color:#fff;font-size:16px;font-weight:600;';"
-          +"b.addEventListener('click',function(){if(window.AndroidScanner)window.AndroidScanner.scanQr();});"
-          +"field.parentNode.appendChild(b);})();";
-        webView.evaluateJavascript(js,null);
+      private void injectQrButton() {
+        String js = "(function(){"
+            + "var field=document.getElementById('visitorId');if(!field)return;"
+            + "window.onNativeQrScanned=function(value){"
+            + "  if(typeof value!=='string')return;"
+            + "  var cleanValue=value.trim();"
+            + "  var ci='',name='',surnames='';"
+            + "  if(cleanValue.toUpperCase().indexOf('CI:')!==-1){"
+            + "    var lines=cleanValue.split(/[\\r\\n]+/);"
+            + "    lines.forEach(function(line){"
+            + "      var cleanLine=line.trim();var upper=cleanLine.toUpperCase();"
+            + "      if(upper.indexOf('CI:')===0){ci=cleanLine.substring(3).trim();}"
+            + "      else if(upper.indexOf('N:')===0){name=cleanLine.substring(2).trim();}"
+            + "      else if(upper.indexOf('A:')===0){surnames=cleanLine.substring(2).trim();}"
+            + "    });"
+            + "  }"
+            + "  var fullName=(name+' '+surnames).replace(/\\s+/g,' ').trim();"
+            + "  var f=document.getElementById('visitorId');if(!f)return;"
+            + "  var n=document.getElementById('visitorName');"
+            + "  if(ci){f.value=ci;}else if(!fullName){f.value=cleanValue;}"
+            + "  if(n){n.value=fullName;}"
+            + "  f.dispatchEvent(new Event('input',{bubbles:true}));"
+            + "  f.dispatchEvent(new Event('change',{bubbles:true}));"
+            + "  if(n){n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));}"
+            + "};"
+            + "if(document.getElementById('nativeQrScanButton'))return;"
+            + "var b=document.createElement('button');b.id='nativeQrScanButton';b.type='button';"
+            + "b.textContent='\\uD83D\\uDCF7 Escanear QR';"
+            + "b.style.cssText='display:block;width:100%;margin-top:8px;padding:12px;"
+            + "border:0;border-radius:6px;background:#1769aa;color:#fff;font-size:16px;font-weight:600;';"
+            + "b.addEventListener('click',function(){if(window.AndroidScanner)window.AndroidScanner.scanQr();});"
+            + "field.parentNode.appendChild(b);})();";
+        webView.evaluateJavascript(js, null);
     }
 
     private class AndroidBridge {
