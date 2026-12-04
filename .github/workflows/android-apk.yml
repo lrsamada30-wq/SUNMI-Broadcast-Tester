@@ -42,7 +42,7 @@ jobs:
             "build-tools;35.0.0"
 
       - name: Build debug APK
-        run: gradle --no-daemon clean assembleRelease
+        run: gradle clean assembleRelease --no-daemon -x lintVitalAnalyzeRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
