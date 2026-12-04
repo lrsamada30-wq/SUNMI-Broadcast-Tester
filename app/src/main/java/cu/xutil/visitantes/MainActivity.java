@@ -363,6 +363,16 @@ public class MainActivity extends AppCompatActivity {
         panel.addView(urlInput, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
 
+        // El resultado de la prueba se muestra dentro del mismo diálogo.
+        // Así evitamos abrir una segunda ventana encima de la configuración.
+        TextView connectionResultView = new TextView(this);
+        connectionResultView.setText("Pulsa «Probar conexión» para comprobar el servidor.");
+        connectionResultView.setTextColor(Color.DKGRAY);
+        connectionResultView.setTextSize(13);
+        connectionResultView.setPadding(0, dp(10), 0, dp(8));
+        panel.addView(connectionResultView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Configuración del servidor")
                 .setView(panel)
@@ -383,7 +393,8 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 testButton.setEnabled(false);
-                Toast.makeText(this, "Probando conexión...", Toast.LENGTH_SHORT).show();
+                connectionResultView.setText("Probando conexión con:\n" + normalized
+                        + "\n\nEspera la respuesta del servidor...");
 
                 testServer(normalized, (ok, message) -> {
                     if (isFinishing() || isDestroyed() || !dialog.isShowing()) {
@@ -391,11 +402,8 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     testButton.setEnabled(true);
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle(ok ? "Servidor accesible" : "Error de conexión")
-                            .setMessage(message)
-                            .setPositiveButton("Aceptar", null)
-                            .show();
+                    connectionResultView.setText((ok ? "RESULTADO: SERVIDOR ACCESIBLE\n\n"
+                            : "RESULTADO: NO SE PUDO CONECTAR\n\n") + message);
                 });
             });
 
@@ -444,56 +452,97 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void testServer(String target, ConnectionCallback callback) {
-        if (networkExecutor == null || networkExecutor.isShutdown()) {
-            Toast.makeText(this, "El servicio de conexión no está disponible.",
-                    Toast.LENGTH_SHORT).show();
+        // Guardar una referencia local: onDestroy() puede cerrar el executor.
+        final ExecutorService executor = networkExecutor;
+        if (executor == null || executor.isShutdown()) {
+            showConnectionTestResult(callback, false,
+                    "El servicio de conexión no está disponible. "
+                            + "Cierra y vuelve a abrir la aplicación.");
             return;
         }
 
-        networkExecutor.execute(() -> {
-            HttpURLConnection connection = null;
-            boolean reachable = false;
-            String message;
+        try {
+            executor.execute(() -> {
+                HttpURLConnection connection = null;
+                boolean reachable = false;
+                String message;
 
-            try {
-                URL url = new URL(target);
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(10000);
-                connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("Range", "bytes=0-0");
-                connection.connect();
+                try {
+                    URL url = new URL(target);
+                    connection = (HttpURLConnection) url.openConnection();
+                    connection.setRequestMethod("GET");
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(15000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setUseCaches(false);
+                    connection.setRequestProperty("Connection", "close");
+                    connection.setRequestProperty("User-Agent", "Visitantes-Android/1.0");
+                    connection.setRequestProperty("Accept", "*/*");
 
-                int code = connection.getResponseCode();
-                // Cualquier respuesta HTTP demuestra que se alcanzó un servidor.
-                reachable = code >= 100 && code <= 599;
-                message = "Servidor: " + target
-                        + "\nCódigo HTTP: " + code
-                        + (reachable
-                        ? "\nEl servidor respondió. Revise el código HTTP si la página no carga."
-                        : "\nNo se recibió una respuesta HTTP.");
-            } catch (Exception e) {
-                message = "No se pudo establecer conexión con:\n"
-                        + target + "\n\n"
-                        + e.getClass().getSimpleName() + ": "
-                        + (e.getMessage() == null ? "Error de conexión" : e.getMessage());
-                Log.e(TAG, "Prueba de conexión fallida", e);
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
+                    int code = connection.getResponseCode();
+                    // 401, 403, 404 y 500 también confirman que el servidor respondió.
+                    reachable = code >= 100 && code <= 599;
+                    message = "Dirección: " + target
+                            + "\nCódigo HTTP: " + code
+                            + "\n" + (reachable
+                            ? "El servidor respondió. La conexión de red funciona."
+                            : "No se recibió una respuesta HTTP.");
+
+                } catch (Throwable error) {
+                    // En Android antiguo, algunos fallos TLS/proveedor pueden ser LinkageError,
+                    // no Exception. Evitamos que un error del hilo de prueba cierre la app.
+                    String detail = error.getMessage();
+                    message = "No se pudo conectar con:\n" + target + "\n\n"
+                            + error.getClass().getSimpleName() + ": "
+                            + (detail == null || detail.trim().isEmpty()
+                            ? "El dispositivo no proporcionó más detalles." : detail);
+                    Log.e(TAG, "Fallo durante la prueba de conexión", error);
+                } finally {
+                    if (connection != null) {
+                        try {
+                            connection.disconnect();
+                        } catch (Throwable closeError) {
+                            Log.w(TAG, "No se pudo cerrar la conexión de prueba", closeError);
+                        }
+                    }
                 }
-            }
 
-            final boolean result = reachable;
-            final String detail = message;
-
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed() && callback != null) {
-                    callback.result(result, detail);
+                final boolean result = reachable;
+                final String detail = message;
+                try {
+                    runOnUiThread(() -> showConnectionTestResult(callback, result, detail));
+                } catch (Throwable dispatchError) {
+                    Log.e(TAG, "No se pudo devolver el resultado a la interfaz", dispatchError);
                 }
             });
-        });
+        } catch (Throwable taskError) {
+            Log.e(TAG, "No se pudo iniciar el hilo de prueba de conexión", taskError);
+            showConnectionTestResult(callback, false,
+                    "No se pudo iniciar la prueba: "
+                            + taskError.getClass().getSimpleName()
+                            + (taskError.getMessage() == null
+                            ? "" : " - " + taskError.getMessage()));
+        }
+    }
+
+    private void showConnectionTestResult(ConnectionCallback callback,
+                                          boolean ok, String message) {
+        if (callback == null || isFinishing() || isDestroyed() || activityClosing) {
+            return;
+        }
+
+        try {
+            callback.result(ok, message);
+        } catch (Throwable uiError) {
+            Log.e(TAG, "Error mostrando el resultado de la prueba de conexión", uiError);
+            try {
+                Toast.makeText(this,
+                        "La prueba terminó, pero no se pudo mostrar el resultado.",
+                        Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+                // No propagar un segundo error desde la notificación.
+            }
+        }
     }
 
     private void injectQrButton() {
