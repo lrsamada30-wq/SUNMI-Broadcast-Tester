@@ -43,11 +43,16 @@ jobs:
 
       - name: Build release APK
         run: gradle clean assembleRelease --no-daemon -x lintVitalAnalyzeRelease
-
+      
+      - name: Locate generated APK
+        run: |
+          echo "Buscando APK generadas..."
+          find . -type f -name "*.apk" -print
+    
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: visitantes-sunmi-realese-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
