@@ -1,11 +1,8 @@
-
 name: Build Visitantes APK
 
 on:
   push:
     branches: [ main, master ]
-    tags:
-      - 'v*'
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
@@ -15,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Compile Android Release APK
+    name: Compile Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,41 +25,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
       - name: Install Android SDK packages
         run: |
           sdkmanager --install \
-            "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Grant permission to Gradle Wrapper
-        run: chmod +x ./gradlew
+      - name: Build debug APK
+        run: gradle --no-daemon clean assembleRelease
 
-      - name: Show Gradle version
-        run: ./gradlew --version
-
-      - name: Build optimized Release APK
-        run: ./gradlew clean assembleRelease --no-daemon
-
-      - name: Verify APK
-        run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: Release APK was not generated"
-            exit 1
-          fi
-
-          echo "APK generated successfully"
-          ls -lh "$APK"
-
-      - name: Upload Release APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: visitantes-sunmi-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: visitantes-sunmi-realese-apk
+          path: app/build/outputs/apk/debug/app-realese.apk
           if-no-files-found: error
           retention-days: 30
